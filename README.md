@@ -41,7 +41,7 @@
 <img src="https://raw.githubusercontent.com/HarshaVardhan3002/HarshaVardhan3002/output/snake.svg" width="100%" alt="Contribution grid being eaten by a snake">
 </p>
 
-<img src="assets/section-05.svg" width="100%" alt="05 Agentic assistant: how I build with AI agents">
+<img src="assets/section-05.svg" width="100%" alt="05 Automation hub: my primary AI focus">
 
 <p align="center">
 <img src="assets/assistant.svg" width="100%" alt="How I work with AI coding agents: I plan the architecture and split the work, the agents write and test the code, and I review every change before it ships. Below: agent usage numbers, synced daily.">

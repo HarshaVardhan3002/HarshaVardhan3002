@@ -99,7 +99,7 @@ STACK = [("AI / GPU", [("PyTorch", "pytorch"), ("llama.cpp / GGML", None), ("CUD
 
 SECTIONS = [("01", "PROJECTS", "THINGS VON HAS BUILT"), ("02", "SKILLS", "LANGUAGES AND TOOLS"),
             ("03", "HUGGING FACE", "SECOND PORTFOLIO: OPEN MODELS"), ("04", "GITHUB", "LIVE ACTIVITY"),
-            ("05", "AGENTIC ASSISTANT", "HOW I BUILD WITH AI AGENTS")]
+            ("05", "AUTOMATION HUB", "WHAT I BUILD AND WHY")]
 
 _fonts = {}
 
@@ -598,8 +598,8 @@ def gh_panel(n_repos, contrib, top, last, w=W, h=330):
     return crt(w, h, body, BAR_CSS, inset=inset, roll=10.0)
 
 
-def agentic(s, w=W, h=760):
-    """How Von works with AI coding agents (an orchestration diagram and the four steps), plus the real usage numbers
+def automation(s, n_models, w=W, h=760):
+    """The automation hub: automation in the middle, the parallel stacks that feed it, how they add up to autonomy, plus the real usage numbers
     from choom.json, synced daily. A calm screen: no flicker, no rolling bar, light static."""
     inset = 10
     sw, sh = w - 2 * inset, h - 2 * inset
@@ -608,50 +608,52 @@ def agentic(s, w=W, h=760):
     card_bg = "#0B1220"
     o, css = [], []
 
-    # ---- left: Von in the middle, four agents around him; work flows out, results flow back for review
-    o.append(t(30, 94, "ORCHESTRATION", MONO, 13, MID, 3))
+    # ---- left: automation is the hub; the parallel stacks around it feed it (dots flow in, results flow out)
+    o.append(t(30, 94, "PARALLEL STACKS", MONO, 13, MID, 3))
     cx, cy = 255, 262
-    agents = [("RESEARCH", 108, 150, CY), ("CODE", 402, 150, GRN), ("TEST", 108, 374, YEL), ("SECURITY", 402, 374, MAG)]
-    for k, (_, ax, ay, col) in enumerate(agents):
+    stacks = [("QUANT FACTORY", "OWN LOCAL MODELS", 120, 150, GRN), ("MULTI-HARNESS", "AGENTS IN PARALLEL", 390, 150, CY),
+              ("NIMBUS", "DESKTOP ASSISTANT", 120, 374, YEL), ("NIMBUS HUD", "SCREEN AGENT", 390, 374, MAG)]
+    for k, (_, _, ax, ay, col) in enumerate(stacks):
         o.append(f'<line x1="{cx}" y1="{cy}" x2="{ax}" y2="{ay}" stroke="{col}" stroke-opacity=".45" stroke-width="2" stroke-dasharray="3 6"/>')
         dx, dy = ax - cx, ay - cy
-        o.append(f'<circle class="out{k}" cx="{cx}" cy="{cy}" r="4.5" fill="{col}"/>'
-                 f'<circle class="back{k}" cx="{cx}" cy="{cy}" r="3.5" fill="{HOT}"/>')
-        css.append(f".out{k}{{opacity:0;animation:out{k} 2.8s {k * .7:.1f}s infinite linear}}"
+        o.append(f'<circle class="in{k}" cx="{cx}" cy="{cy}" r="4.5" fill="{col}"/>'
+                 f'<circle class="out{k}" cx="{cx}" cy="{cy}" r="3.5" fill="{HOT}"/>')
+        css.append(f".in{k}{{opacity:0;animation:in{k} 2.8s {k * .7:.1f}s infinite linear}}"
+                   f"@keyframes in{k}{{0%{{opacity:0;transform:translate({dx}px,{dy}px)}}12%{{opacity:1}}80%{{opacity:1}}"
+                   f"100%{{opacity:0;transform:none}}}}"
+                   f".out{k}{{opacity:0;animation:out{k} 2.8s {k * .7 + 1.4:.1f}s infinite linear}}"
                    f"@keyframes out{k}{{0%{{opacity:0;transform:none}}12%{{opacity:1}}80%{{opacity:1}}"
-                   f"100%{{opacity:0;transform:translate({dx}px,{dy}px)}}}}"
-                   f".back{k}{{opacity:0;animation:back{k} 2.8s {k * .7 + 1.4:.1f}s infinite linear}}"
-                   f"@keyframes back{k}{{0%{{opacity:0;transform:translate({dx}px,{dy}px)}}12%{{opacity:1}}80%{{opacity:1}}"
-                   f"100%{{opacity:0;transform:none}}}}")
-    for name, ax, ay, col in agents:
-        o.append(f'<rect x="{ax - 78}" y="{ay - 30}" width="156" height="60" rx="6" fill="{card_bg}" stroke="{col}" stroke-opacity=".8" stroke-width="1.5"/>'
-                 + f'<rect x="{ax - 66}" y="{ay - 18}" width="7" height="7" fill="{col}"/>'
-                 + t(ax + 6, ay + 6, name, VT, fit(name, VT, 118, 30, 2), col, 2, "middle") + t(ax, ay + 22, "AGENT", MONO, 10, MID, 3, "middle"))
-    o.append(f'<rect x="{cx - 112}" y="{cy - 44}" width="224" height="88" rx="8" fill="{card_bg}" stroke="{HOT}" stroke-width="2"/>'
-             + t(cx, cy + 8, "VON", VT, 52, HOT, 6, "middle")
-             + t(cx, cy + 30, "ARCHITECT  ·  REVIEWER", MONO, 11, P, 2, "middle"))
+                   f"100%{{opacity:0;transform:translate({dx}px,{dy}px)}}}}")
+    for name, sub, ax, ay, col in stacks:
+        o.append(f'<rect x="{ax - 90}" y="{ay - 30}" width="180" height="60" rx="6" fill="{card_bg}" stroke="{col}" stroke-opacity=".8" stroke-width="1.5"/>'
+                 + f'<rect x="{ax - 78}" y="{ay - 18}" width="7" height="7" fill="{col}"/>'
+                 + t(ax + 6, ay + 6, name, VT, fit(name, VT, 140, 30, 1), col, 1, "middle")
+                 + t(ax, ay + 22, sub, MONO, 10, MID, 2, "middle"))
+    o.append(f'<rect x="{cx - 118}" y="{cy - 44}" width="236" height="88" rx="8" fill="{card_bg}" stroke="{HOT}" stroke-width="2"/>'
+             + t(cx, cy + 6, "AUTOMATION", VT, fit("AUTOMATION", VT, 200, 46, 3), HOT, 3, "middle")
+             + t(cx, cy + 30, "THE HUB  ·  PRIMARY FOCUS", MONO, 11, P, 2, "middle"))
 
-    # ---- right: what it means, in plain words, and the four steps
+    # ---- right: what it means, in plain words, and how the stacks build up to autonomy
     rx, rw = 528, sw - 30 - 528
-    o.append(t(rx, 94, "HOW I WORK WITH AI AGENTS", MONO, 13, CY, 3))
-    o.append(t(rx - 2, 158, "Human-led. Agent-built.", VT, 62, HOT, 1))
+    o.append(t(rx, 94, "MY PRIMARY AI FOCUS", MONO, 13, CY, 3))
+    o.append(t(rx - 2, 158, "Automate everything.", VT, 62, HOT, 1))
     y = 204
-    for line in wrap("I plan the architecture and split the work. AI coding agents write and test the code. "
-                     "I review every change before it ships.", VT, 29, rw):
+    for line in wrap("Automation is my main AI focus. To keep it autonomous, I build the stack under it in parallel: "
+                     "my own local models, many agent harnesses at once, and the apps that run it.", VT, 29, rw):
         o.append(t(rx, y, line, VT, 29, P))
         y += 32
-    steps = [("PLAN", "Architecture and", "task split"), ("BUILD", "Agents write and", "test the code"),
-             ("REVIEW", "I check every", "change myself"), ("SHIP", "Gated release,", "then iterate")]
+    steps = [("MODELS", f"Quant factory: {n_models}", "open models, local"), ("AGENTS", "Many harnesses,", "run in parallel"),
+             ("APPS", "Nimbus, Nimbus HUD", "and more"), ("AUTONOMY", "Runs on my own", "hardware, nonstop")]
     gap = 14
     bw = (rw - 3 * gap) / 4
-    by = 300
+    by = max(300, y + 4)
     for k, (step, l1, l2) in enumerate(steps):
         x = rx + k * (bw + gap)
         col = ACCENTS[k]
         o.append(f'<rect x="{x:.1f}" y="{by}" width="{bw:.1f}" height="104" rx="6" fill="{card_bg}" stroke="{LOW}"/>'
                  + f'<rect x="{x:.1f}" y="{by}" width="{bw:.1f}" height="4" rx="2" fill="{col}"/>'
                  + t(x + 16, by + 42, f"{k + 1:02d}", VT, 28, col)
-                 + t(x + 50, by + 42, step, VT, 34, HOT, 2)
+                 + t(x + 50, by + 42, step, VT, fit(step, VT, bw - 62, 34, 2), HOT, 2)
                  + t(x + 16, by + 68, l1, MONO, 11, MID, 1) + t(x + 16, by + 85, l2, MONO, 11, MID, 1))
         if k < 3:
             o.append(f'<line x1="{x + bw:.1f}" y1="{by + 52}" x2="{x + bw + gap:.1f}" y2="{by + 52}" stroke="{col}" stroke-width="2"/>')
@@ -675,7 +677,7 @@ def agentic(s, w=W, h=760):
     peak = max(avg) or 1
     x0, x1, base, top = 30, sw - 30, sh - 46, ty + 150
     ch = base - top
-    o.append(t(30, ty + 128, "AGENT USAGE  ·  MESSAGES PER DAY, 7-DAY AVERAGE", MONO, 12, MID, 2))
+    o.append(t(30, ty + 128, "AGENT ACTIVITY  ·  MESSAGES PER DAY, 7-DAY AVERAGE", MONO, 12, MID, 2))
     o.append("".join(f'<line x1="{x0}" y1="{base - ch * f:.1f}" x2="{x1}" y2="{base - ch * f:.1f}" stroke="{FAINT}"/>' for f in (.33, .66, 1)))
     pts = [(x0 + (x1 - x0) * i / (len(avg) - 1), base - ch * v / peak) for i, v in enumerate(avg)]
     line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
@@ -685,7 +687,7 @@ def agentic(s, w=W, h=760):
              + f'<circle class="pulse" cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="5" fill="{GRN}"/>'
              + t(x0, base + 24, "120 DAYS AGO", MONO, 11, LOW, 2) + t(x1, base + 24, "TODAY", MONO, 11, LOW, 2, "end"))
 
-    body = header(sw, "AGENTIC ASSISTANT  //  HOW I BUILD", "SYNCED DAILY", "pulse") + "".join(o)
+    body = header(sw, "AUTOMATION HUB  //  PARALLEL STACKS, ONE GOAL", "SYNCED DAILY", "pulse") + "".join(o)
     defs = (f'<linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{GRN}" stop-opacity=".42"/>'
             f'<stop offset="1" stop-color="{GRN}" stop-opacity="0"/></linearGradient>')
     return crt(w, h, body, "".join(css), defs, inset=inset, roll=None, calm=True)
@@ -772,7 +774,7 @@ def main():
     top = sorted(data["langs"].items(), key=lambda kv: -kv[1])[:5]
     save("assets/stats-github.svg", gh_panel(len(own), data["contrib"], top, f"{last_date}  ·  {last['name']}"))
     if os.path.exists("choom.json"):
-        save("assets/assistant.svg", agentic(json.load(open("choom.json", encoding="utf-8"))))
+        save("assets/assistant.svg", automation(json.load(open("choom.json", encoding="utf-8")), len(models)))
     save("assets/footer.svg", footer())
     print(len(own), data["contrib"], hf_dl, len(models), top)
 
