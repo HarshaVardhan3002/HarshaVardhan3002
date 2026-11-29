@@ -269,13 +269,18 @@ GLOW = ('<filter id="glow" x="-3%" y="-6%" width="106%" height="112%" color-inte
         '<feGaussianBlur in="SourceGraphic" stdDeviation="7" result="wide"/>'
         '<feComponentTransfer in="wide" result="bloom"><feFuncA type="linear" slope=".55"/></feComponentTransfer>'
         '<feMerge><feMergeNode in="bloom"/><feMergeNode in="core"/><feMergeNode in="rgb"/></feMerge></filter>')
+SOFT_GLOW = ('<filter id="glow" x="-3%" y="-6%" width="106%" height="112%" color-interpolation-filters="sRGB">'
+             '<feGaussianBlur in="SourceGraphic" stdDeviation="6" result="wide"/>'
+             '<feComponentTransfer in="wide" result="bloom"><feFuncA type="linear" slope=".45"/></feComponentTransfer>'
+             '<feMerge><feMergeNode in="bloom"/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
 
 
-def crt(w, h, content, css="", defs="", inset=10, r=22, roll=9.0, frame=None, box=None, extra_over="", pon=""):
+def crt(w, h, content, css="", defs="", inset=10, r=22, roll=9.0, frame=None, box=None, extra_over="", pon="", calm=False):
     """One monitor screen. `content` is drawn in screen coordinates (0, 0 at the top-left of the glass).
-    Layers, back to front: case, tube black, glowing content, scanlines, static, rolling bar, flicker, vignette, glare."""
+    Layers, back to front: case, tube black, glowing content, scanlines, static, rolling bar, flicker, vignette, glare.
+    calm=True keeps the glass, glow and scanlines but uses light static and no flicker (for panels meant to be read)."""
     sx, sy, sw, sh = box or (inset, inset, w - 2 * inset, h - 2 * inset)
-    d = [GLOW,
+    d = [SOFT_GLOW if calm else GLOW,
          f'<pattern id="noise" width="96" height="96" patternUnits="userSpaceOnUse"><image width="96" height="96" href="data:image/png;base64,{NOISE}"/></pattern>',
          '<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect y="2" width="4" height="2" fill="#000" opacity=".3"/>'
          '<rect y="1.5" width="4" height=".5" fill="#000" opacity=".15"/></pattern>',
@@ -300,12 +305,12 @@ def crt(w, h, content, css="", defs="", inset=10, r=22, roll=9.0, frame=None, bo
            ".flk{animation:flk 7s infinite steps(1)}"
            "@keyframes flk{0%{opacity:0}36%{opacity:.06}36.7%{opacity:0}71%{opacity:.04}71.4%{opacity:0}88%{opacity:.03}88.3%{opacity:0}}"]
     over = (f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#scan)"/>'
-            f'<g class="nz"><rect x="{sx}" y="{sy}" width="{sw + 96}" height="{sh + 96}" fill="url(#noise)" opacity=".42"/></g>')
+            f'<g class="nz"><rect x="{sx}" y="{sy}" width="{sw + 96}" height="{sh + 96}" fill="url(#noise)" opacity="{.16 if calm else .42}"/></g>')
     if roll:
         over += f'<rect class="roll" x="{sx}" y="{sy - 150}" width="{sw}" height="150" fill="url(#rollg)"/>'
         css.append(f".roll{{animation:roll {roll}s linear infinite}} @keyframes roll{{from{{transform:translateY(0)}}to{{transform:translateY({sh + 150}px)}}}}")
     over += (extra_over
-             + f'<rect class="flk" x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="#000" opacity="0"/>'
+             + ("" if calm else f'<rect class="flk" x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="#000" opacity="0"/>')
              + f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#vig)"/>'
              + f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="url(#glare)"/>')
     pic = (f'<g transform="translate({sx} {sy})"><g class="pic{pon}"><rect width="{sw}" height="{sh}" fill="none"/>'
@@ -593,56 +598,97 @@ def gh_panel(n_repos, contrib, top, last, w=W, h=330):
     return crt(w, h, body, BAR_CSS, inset=inset, roll=10.0)
 
 
-def assistant(s, w=W, h=672):
-    """How Von works with AI coding agents, plus the real usage numbers (from choom.json, synced daily)."""
+def agentic(s, w=W, h=760):
+    """How Von works with AI coding agents (an orchestration diagram and the four steps), plus the real usage numbers
+    from choom.json, synced daily. A calm screen: no flicker, no rolling bar, light static."""
     inset = 10
     sw, sh = w - 2 * inset, h - 2 * inset
     tok = f"{s['tokens'] / 1e9:.1f}B" if s["tokens"] >= 1e9 else f"{s['tokens'] / 1e6:.0f}M"
     hour = f"{s['peak_hour']:02d}:00"
-    tx, tw = 430, 780
-    cx, cy = 194, 200  # terminal glyph
-    bw, bh = 220, 168
-    x0, y0 = cx - bw / 2, cy - bh / 2
-    o = [f'<circle cx="{cx}" cy="{cy}" r="150" fill="url(#halo)"/>',
-         f'<rect x="{x0}" y="{y0}" width="{bw}" height="{bh}" fill="none" stroke="{CY}" stroke-width="3"/>',
-         f'<line x1="{x0}" y1="{y0 + 26}" x2="{x0 + bw}" y2="{y0 + 26}" stroke="{CY}" stroke-width="2"/>',
-         "".join(f'<rect x="{x0 + 12 + i * 14}" y="{y0 + 9}" width="8" height="8" fill="{c}"/>' for i, c in enumerate((MAG, YEL, GRN))),
-         t(x0 + 34, y0 + 128, ">", VT, 110, HOT),
-         f'<rect class="blink" x="{x0 + 98}" y="{y0 + 112}" width="62" height="14" fill="{GRN}"/>',
-         t(cx, 340, "AGENTIC ASSISTANT", VT, 40, HOT, 4, "middle"),
-         t(cx, 368, "PAIR PROGRAMMER", MONO, 13, MID, 2, "middle"),
-         t(tx, 100, "HOW I WORK WITH AI AGENTS", MONO, 14, CY, 3)]
-    y = 148
-    for line in wrap("I build with AI coding agents as pair programmers. I plan the architecture and split the work, "
-                     "the agents write and test the code, and I review every change before it ships.", VT, 32, tw):
-        o.append(t(tx, y, line, VT, 32, P))
-        y += 36
-    x, y = tx, y + 14
-    for k, step in enumerate(["PLAN", "BUILD", "REVIEW", "SHIP"]):
-        num = f"{k + 1:02d}"
-        cw = round(width(num, VT, 28) + width(step, VT, 28, 2) + 40)
-        o.append(f'<rect x="{x + .5}" y="{y + .5}" width="{cw}" height="40" fill="none" stroke="{LOW}"/>'
-                 + t(x + 14, y + 29, num, VT, 28, ACCENTS[k]) + t(x + 26 + width(num, VT, 28), y + 29, step, VT, 28, HOT, 2))
-        if k < 3:
-            o.append(t(x + cw + 14, y + 29, ">", VT, 28, MID))
-        x += cw + 40
+    card_bg = "#0B1220"
+    o, css = [], []
 
+    # ---- left: Von in the middle, four agents around him; work flows out, results flow back for review
+    o.append(t(30, 94, "ORCHESTRATION", MONO, 13, MID, 3))
+    cx, cy = 255, 262
+    agents = [("RESEARCH", 108, 150, CY), ("CODE", 402, 150, GRN), ("TEST", 108, 374, YEL), ("SECURITY", 402, 374, MAG)]
+    for k, (_, ax, ay, col) in enumerate(agents):
+        o.append(f'<line x1="{cx}" y1="{cy}" x2="{ax}" y2="{ay}" stroke="{col}" stroke-opacity=".45" stroke-width="2" stroke-dasharray="3 6"/>')
+        dx, dy = ax - cx, ay - cy
+        o.append(f'<circle class="out{k}" cx="{cx}" cy="{cy}" r="4.5" fill="{col}"/>'
+                 f'<circle class="back{k}" cx="{cx}" cy="{cy}" r="3.5" fill="{HOT}"/>')
+        css.append(f".out{k}{{opacity:0;animation:out{k} 2.8s {k * .7:.1f}s infinite linear}}"
+                   f"@keyframes out{k}{{0%{{opacity:0;transform:none}}12%{{opacity:1}}80%{{opacity:1}}"
+                   f"100%{{opacity:0;transform:translate({dx}px,{dy}px)}}}}"
+                   f".back{k}{{opacity:0;animation:back{k} 2.8s {k * .7 + 1.4:.1f}s infinite linear}}"
+                   f"@keyframes back{k}{{0%{{opacity:0;transform:translate({dx}px,{dy}px)}}12%{{opacity:1}}80%{{opacity:1}}"
+                   f"100%{{opacity:0;transform:none}}}}")
+    for name, ax, ay, col in agents:
+        o.append(f'<rect x="{ax - 78}" y="{ay - 30}" width="156" height="60" rx="6" fill="{card_bg}" stroke="{col}" stroke-opacity=".8" stroke-width="1.5"/>'
+                 + f'<rect x="{ax - 66}" y="{ay - 18}" width="7" height="7" fill="{col}"/>'
+                 + t(ax + 6, ay + 6, name, VT, fit(name, VT, 118, 30, 2), col, 2, "middle") + t(ax, ay + 22, "AGENT", MONO, 10, MID, 3, "middle"))
+    o.append(f'<rect x="{cx - 112}" y="{cy - 44}" width="224" height="88" rx="8" fill="{card_bg}" stroke="{HOT}" stroke-width="2"/>'
+             + t(cx, cy + 8, "VON", VT, 52, HOT, 6, "middle")
+             + t(cx, cy + 30, "ARCHITECT  ·  REVIEWER", MONO, 11, P, 2, "middle"))
+
+    # ---- right: what it means, in plain words, and the four steps
+    rx, rw = 528, sw - 30 - 528
+    o.append(t(rx, 94, "HOW I WORK WITH AI AGENTS", MONO, 13, CY, 3))
+    o.append(t(rx - 2, 158, "Human-led. Agent-built.", VT, 62, HOT, 1))
+    y = 204
+    for line in wrap("I plan the architecture and split the work. AI coding agents write and test the code. "
+                     "I review every change before it ships.", VT, 29, rw):
+        o.append(t(rx, y, line, VT, 29, P))
+        y += 32
+    steps = [("PLAN", "Architecture and", "task split"), ("BUILD", "Agents write and", "test the code"),
+             ("REVIEW", "I check every", "change myself"), ("SHIP", "Gated release,", "then iterate")]
+    gap = 14
+    bw = (rw - 3 * gap) / 4
+    by = 300
+    for k, (step, l1, l2) in enumerate(steps):
+        x = rx + k * (bw + gap)
+        col = ACCENTS[k]
+        o.append(f'<rect x="{x:.1f}" y="{by}" width="{bw:.1f}" height="104" rx="6" fill="{card_bg}" stroke="{LOW}"/>'
+                 + f'<rect x="{x:.1f}" y="{by}" width="{bw:.1f}" height="4" rx="2" fill="{col}"/>'
+                 + t(x + 16, by + 42, f"{k + 1:02d}", VT, 28, col)
+                 + t(x + 50, by + 42, step, VT, 34, HOT, 2)
+                 + t(x + 16, by + 68, l1, MONO, 11, MID, 1) + t(x + 16, by + 85, l2, MONO, 11, MID, 1))
+        if k < 3:
+            o.append(f'<line x1="{x + bw:.1f}" y1="{by + 52}" x2="{x + bw + gap:.1f}" y2="{by + 52}" stroke="{col}" stroke-width="2"/>')
+
+    # ---- the numbers, as tiles
+    ty = 448
+    o.append(f'<line x1="30" y1="{ty - 18}.5" x2="{sw - 30}" y2="{ty - 18}.5" stroke="{LOW}" stroke-dasharray="2 5"/>')
     stats = [("SESSIONS", f"{s['sessions']:,}"), ("MESSAGES", f"{s['messages']:,}"), ("TOOL CALLS", f"{s['tool_calls']:,}"),
              ("TOKENS", tok), ("ACTIVE DAYS", str(s["days_active"])), ("MOST ACTIVE", hour)]
-    sy = 418
-    o.append(f'<line x1="30" y1="{sy}.5" x2="{sw - 30}" y2="{sy}.5" stroke="{LOW}" stroke-dasharray="2 5"/>')
-    o += [t(30 + k * 200, sy + 36, lab, MONO, 13, MID, 2) + t(30 + k * 200, sy + 82, val, VT, 50, HOT)
-          for k, (lab, val) in enumerate(stats)]
+    tw_ = (sw - 60 - 5 * 12) / 6
+    for k, (lab, val) in enumerate(stats):
+        x = 30 + k * (tw_ + 12)
+        o.append(f'<rect x="{x:.1f}" y="{ty}" width="{tw_:.1f}" height="92" rx="6" fill="{card_bg}" stroke="{LOW}"/>'
+                 + f'<rect x="{x + 16:.1f}" y="{ty + 14}" width="24" height="3" fill="{ACCENTS[k]}"/>'
+                 + t(x + 16, ty + 36, lab, MONO, 11, MID, 2)
+                 + t(x + 16, ty + 78, val, VT, fit(val, VT, tw_ - 32, 46), HOT))
+
+    # ---- daily activity as a smooth area (7-day average, so it reads as a trend)
     daily = s["daily"][-120:]
-    peak = max(daily) or 1
-    bar = (sw - 60) / len(daily)
-    base = sh - 28
-    o.append(t(30, base - 66, "AGENT USAGE  ·  MESSAGES PER DAY, LAST 120 DAYS  ·  SYNCED DAILY", MONO, 13, MID, 2))
-    o += [f'<rect x="{30 + i * bar:.1f}" y="{base - 48 * n / peak:.1f}" width="{max(bar - 2, 1):.1f}" '
-          f'height="{max(48 * n / peak, 1):.1f}" fill="{GRN}" opacity="{0.3 + 0.7 * n / peak:.2f}"/>' for i, n in enumerate(daily)]
+    avg = [sum(daily[max(0, i - 6):i + 1]) / len(daily[max(0, i - 6):i + 1]) for i in range(len(daily))]
+    peak = max(avg) or 1
+    x0, x1, base, top = 30, sw - 30, sh - 46, ty + 150
+    ch = base - top
+    o.append(t(30, ty + 128, "AGENT USAGE  ·  MESSAGES PER DAY, 7-DAY AVERAGE", MONO, 12, MID, 2))
+    o.append("".join(f'<line x1="{x0}" y1="{base - ch * f:.1f}" x2="{x1}" y2="{base - ch * f:.1f}" stroke="{FAINT}"/>' for f in (.33, .66, 1)))
+    pts = [(x0 + (x1 - x0) * i / (len(avg) - 1), base - ch * v / peak) for i, v in enumerate(avg)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    o.append(f'<polygon points="{x0},{base} {line} {x1},{base}" fill="url(#area)"/>'
+             + f'<polyline points="{line}" fill="none" stroke="{GRN}" stroke-width="2.2" stroke-linejoin="round"/>'
+             + f'<line x1="{x0}" y1="{base}.5" x2="{x1}" y2="{base}.5" stroke="{LOW}"/>'
+             + f'<circle class="pulse" cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="5" fill="{GRN}"/>'
+             + t(x0, base + 24, "120 DAYS AGO", MONO, 11, LOW, 2) + t(x1, base + 24, "TODAY", MONO, 11, LOW, 2, "end"))
+
     body = header(sw, "AGENTIC ASSISTANT  //  HOW I BUILD", "SYNCED DAILY", "pulse") + "".join(o)
-    defs = f'<radialGradient id="halo"><stop offset="0" stop-color="{CY}" stop-opacity=".12"/><stop offset="1" stop-color="{CY}" stop-opacity="0"/></radialGradient>'
-    return crt(w, h, body, defs=defs, inset=inset, roll=9.0)
+    defs = (f'<linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{GRN}" stop-opacity=".42"/>'
+            f'<stop offset="1" stop-color="{GRN}" stop-opacity="0"/></linearGradient>')
+    return crt(w, h, body, "".join(css), defs, inset=inset, roll=None, calm=True)
 
 
 def footer(w=W, h=140):
@@ -726,7 +772,7 @@ def main():
     top = sorted(data["langs"].items(), key=lambda kv: -kv[1])[:5]
     save("assets/stats-github.svg", gh_panel(len(own), data["contrib"], top, f"{last_date}  ·  {last['name']}"))
     if os.path.exists("choom.json"):
-        save("assets/assistant.svg", assistant(json.load(open("choom.json", encoding="utf-8"))))
+        save("assets/assistant.svg", agentic(json.load(open("choom.json", encoding="utf-8"))))
     save("assets/footer.svg", footer())
     print(len(own), data["contrib"], hf_dl, len(models), top)
 
