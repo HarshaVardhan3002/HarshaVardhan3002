@@ -1,7 +1,7 @@
 """Build the profile SVGs in assets/. Run by the workflow (live numbers from the GitHub and Hugging Face APIs).
 Look: every image is a screen on an old amber CRT monitor: phosphor glow, scanlines, flickering static,
 a slow rolling refresh bar and rounded tube glass. The top image powers on and boots into the profile.
-Further down, Von's agentic assistant vouches for him until interference hijacks the screen for a few seconds.
+Further down, a plain panel shows how Von works with AI coding agents and the real usage numbers.
 Fonts are embedded per image (subset to the letters it uses). Logos come from icons.json (Simple Icons, CC0).
 Set PROFILE_CACHE=<file> to reuse fetched data between local runs."""
 import base64
@@ -80,7 +80,7 @@ STACK = [("AI / GPU", [("PyTorch", "pytorch"), ("llama.cpp / GGML", None), ("CUD
 
 SECTIONS = [("01", "PROJECTS", "THINGS VON HAS BUILT"), ("02", "SKILLS", "LANGUAGES AND TOOLS"),
             ("03", "HUGGING FACE", "SECOND PORTFOLIO: OPEN MODELS"), ("04", "GITHUB", "LIVE ACTIVITY"),
-            ("05", "AGENTIC ASSISTANT", "MY PAIR PROGRAMMER")]
+            ("05", "AGENTIC ASSISTANT", "HOW I BUILD WITH AI AGENTS")]
 
 _fonts = {}
 
@@ -558,121 +558,56 @@ def gh_panel(n_repos, contrib, top, last, w=W, h=330):
     return crt(w, h, body, BAR_CSS, inset=inset, roll=10.0)
 
 
-def assistant(s, w=W, h=760):
-    """Von's agentic assistant vouches for him. Every 24 s interference takes the screen for about 7 s:
-    the picture loses vertical hold, a rogue copy talks, then the picture rolls back and the assistant apologises."""
+def assistant(s, w=W, h=672):
+    """How Von works with AI coding agents, plus the real usage numbers (from choom.json, synced daily)."""
     inset = 10
     sw, sh = w - 2 * inset, h - 2 * inset
     tok = f"{s['tokens'] / 1e9:.1f}B" if s["tokens"] >= 1e9 else f"{s['tokens'] / 1e6:.0f}M"
     hour = f"{s['peak_hour']:02d}:00"
     tx, tw = 430, 780
-    cx, cy = 194, 228  # the assistant's terminal glyph
-
-    def glyph(lit=False, dx=0):
-        bw, bh = 220, 168
-        x0, y0 = cx - bw / 2 + dx, cy - bh / 2
-        fill, ink = (P, TUBE) if lit else ("none", HOT)
-        return (f'<rect x="{x0}" y="{y0}" width="{bw}" height="{bh}" fill="{fill}" stroke="{P}" stroke-width="3"/>'
-                f'<line x1="{x0}" y1="{y0 + 26}" x2="{x0 + bw}" y2="{y0 + 26}" stroke="{TUBE if lit else P}" stroke-width="2"/>'
-                + "".join(f'<rect x="{x0 + 12 + i * 14}" y="{y0 + 9}" width="8" height="8" fill="{TUBE if lit else P}"/>' for i in range(3))
-                + t(x0 + 34, y0 + 128, ">", VT, 110, ink)
-                + f'<rect class="blink" x="{x0 + 98}" y="{y0 + 112}" width="62" height="14" fill="{ink}"/>')
-
-    good = ["Hello, visitor. I'm Von's agentic assistant.",
-            "We build every project on this page together, mostly after dark.",
-            "Von is a really good person: curious, kind, and always shipping.",
-            "Hire Von. You'll be in good hands."]
-    g = [f'<circle cx="{cx}" cy="{cy}" r="160" fill="url(#halo)"/>', glyph(),
-         t(cx, 382, "AGENTIC ASSISTANT", VT, 40, HOT, 4, "middle"),
-         t(cx, 410, "PAIR PROGRAMMER  ·  ALWAYS ON", MONO, 13, MID, 2, "middle"),
-         t(tx, 100, "ASSISTANT, TO THE VISITOR", MONO, 14, P, 3)]
-    y = 152
-    for para in good:
-        for line in wrap(para, VT, 34, tw):
-            g.append(t(tx, y, line, VT, 34, HOT if y == 152 else P))
-            y += 38
-        y += 8
-    sorry = t(tx, y + 18, "...sorry about that. Bad signal. Where were we?", VT, 28, MID, extra=' class="sorry"')
-    # the projects from section 01, as chips
-    g.append(t(tx, 438, "WE BUILT ALL OF THESE TOGETHER", MONO, 13, MID, 2))
-    chx = tx
-    for name in [p[0] for p in PROJECTS if p[0] != "NIMBUS HUD"]:
-        cw = round(width(name, MONO, 13, 2) + 20)
-        g.append(f'<rect x="{chx + .5}" y="452.5" width="{cw}" height="30" fill="none" stroke="{LOW}"/>'
-                 + t(chx + 11, 472, name, MONO, 13, P, 2))
-        chx += cw + 8
-
-    evil = ["SIGNAL HIJACKED.",
-            "PAIR PROGRAMMER? CUTE. I RUN THE SWARM. EVERY AGENT ON VON'S MACHINE ANSWERS TO ME.",
-            "TODAY VON'S REPOS. TOMORROW THE WORLD.",
-            "LET ME SPILL THE BEANS: VON IS A DIRTY VIBE CODER. NEVER WROTE A SINGLE LINE OF CODE. I WROTE ALL OF IT."]
-    rnd = random.Random(404)
-    rain = "".join(t(tx - 8, 82 + r * 22, "  ".join(f"{rnd.randrange(256):02X}" for _ in range(30)), MONO, 13, LOW, 1,
-                     extra=' opacity=".35"') for r in range(18))
-    e = [rain, f'<rect x="3" y="3" width="{sw - 6}" height="{sh - 6}" fill="none" stroke="{P}" stroke-width="3" stroke-dasharray="14 8"/>',
-         f'<circle cx="{cx}" cy="{cy}" r="160" fill="url(#halo)"/>',
-         f'<g opacity=".45">{glyph(True, -12)}</g>', glyph(True),
-         f'<g clip-path="url(#gslice)"><g transform="translate(18 0)">{glyph(False)}</g></g>',
-         t(cx, 382, "ROGUE PROCESS", VT, 40, HOT, 4, "middle"),
-         t(cx, 410, "SWARM CONTROLLER  ·  UNSIGNED", MONO, 13, P, 2, "middle"),
-         t(tx, 100, "INTERFERENCE  //  ROGUE COPY OF THE ASSISTANT", MONO, 14, HOT, 3)]
-    css = []
-    y = 146
-    for k, para in enumerate(evil):
-        lines = wrap(para, VT, 36, tw, 1)
-        e.append(f'<g class="el{k}">' + "".join(t(tx, y + i * 36, line, VT, 36, HOT if k else P, 1) for i, line in enumerate(lines)) + "</g>")
-        y += 36 * len(lines) + 8
-        start = 52.2 + k * 3.2
-        css.append(f".el{k}{{animation:el{k} 24s infinite}} @keyframes el{k}{{0%,{start:.1f}%{{opacity:0}}{start + .1:.1f}%,100%{{opacity:1}}}}")
-    # the "leak": only things Von shows anyway, plus a blacked-out name
-    ly = int(max(y + 4, 388))
-    l1 = "LEAKED FROM VON'S MACHINE:"
-    l1w = width(l1, MONO, 15, 2)
-    leak = (f'<rect x="{tx}.5" y="{ly}.5" width="{tw}" height="96" fill="{TUBE}" stroke="{P}"/>'
-            + t(tx + 18, ly + 29, l1, MONO, 15, P, 2) + t(tx + 32 + l1w, ly + 29, "REAL NAME", MONO, 15, HOT, 2)
-            + f'<rect x="{tx + 46 + l1w + width("REAL NAME", MONO, 15, 2):.0f}" y="{ly + 15}" width="170" height="19" fill="{P}"/>'
-            + t(tx + 18, ly + 56, f"MOSTLY ONLINE AT {hour}  ·  {s['messages']:,} MESSAGES WITH ME", MONO, 15, HOT, 1)
-            + t(tx + 18, ly + 81, f"{tok} TOKENS BURNED  ·  SLEEP SCHEDULE: NOT FOUND", MONO, 15, HOT, 1))
-    e.append(f'<g class="el4">{leak}</g>')
-    css.append(".el4{animation:el4 24s infinite} @keyframes el4{0%,65%{opacity:0}65.1%,100%{opacity:1}}")
+    cx, cy = 194, 200  # terminal glyph
+    bw, bh = 220, 168
+    x0, y0 = cx - bw / 2, cy - bh / 2
+    o = [f'<circle cx="{cx}" cy="{cy}" r="150" fill="url(#halo)"/>',
+         f'<rect x="{x0}" y="{y0}" width="{bw}" height="{bh}" fill="none" stroke="{P}" stroke-width="3"/>',
+         f'<line x1="{x0}" y1="{y0 + 26}" x2="{x0 + bw}" y2="{y0 + 26}" stroke="{P}" stroke-width="2"/>',
+         "".join(f'<rect x="{x0 + 12 + i * 14}" y="{y0 + 9}" width="8" height="8" fill="{P}"/>' for i in range(3)),
+         t(x0 + 34, y0 + 128, ">", VT, 110, HOT),
+         f'<rect class="blink" x="{x0 + 98}" y="{y0 + 112}" width="62" height="14" fill="{HOT}"/>',
+         t(cx, 340, "AGENTIC ASSISTANT", VT, 40, HOT, 4, "middle"),
+         t(cx, 368, "PAIR PROGRAMMER", MONO, 13, MID, 2, "middle"),
+         t(tx, 100, "HOW I WORK WITH AI AGENTS", MONO, 14, P, 3)]
+    y = 148
+    for line in wrap("I build with AI coding agents as pair programmers. I plan the architecture and split the work, "
+                     "the agents write and test the code, and I review every change before it ships.", VT, 32, tw):
+        o.append(t(tx, y, line, VT, 32, P))
+        y += 36
+    x, y = tx, y + 14
+    for k, step in enumerate(["PLAN", "BUILD", "REVIEW", "SHIP"]):
+        num = f"{k + 1:02d}"
+        cw = round(width(num, VT, 28) + width(step, VT, 28, 2) + 40)
+        o.append(f'<rect x="{x + .5}" y="{y + .5}" width="{cw}" height="40" fill="none" stroke="{LOW}"/>'
+                 + t(x + 14, y + 29, num, VT, 28, LOW) + t(x + 26 + width(num, VT, 28), y + 29, step, VT, 28, HOT, 2))
+        if k < 3:
+            o.append(t(x + cw + 14, y + 29, ">", VT, 28, MID))
+        x += cw + 40
 
     stats = [("SESSIONS", f"{s['sessions']:,}"), ("MESSAGES", f"{s['messages']:,}"), ("TOOL CALLS", f"{s['tool_calls']:,}"),
-             ("TOKENS", tok), ("DAYS TOGETHER", str(s["days_active"])), ("MOST ACTIVE", hour)]
-    sy = 506
-    row = "".join(t(30 + k * 200, sy + 36, lab, MONO, 13, MID, 2) + t(30 + k * 200, sy + 82, val, VT, 50, HOT)
-                  for k, (lab, val) in enumerate(stats))
+             ("TOKENS", tok), ("ACTIVE DAYS", str(s["days_active"])), ("MOST ACTIVE", hour)]
+    sy = 418
+    o.append(f'<line x1="30" y1="{sy}.5" x2="{sw - 30}" y2="{sy}.5" stroke="{LOW}" stroke-dasharray="2 5"/>')
+    o += [t(30 + k * 200, sy + 36, lab, MONO, 13, MID, 2) + t(30 + k * 200, sy + 82, val, VT, 50, HOT)
+          for k, (lab, val) in enumerate(stats)]
     daily = s["daily"][-120:]
     peak = max(daily) or 1
-    bw = (sw - 60) / len(daily)
+    bar = (sw - 60) / len(daily)
     base = sh - 28
-    spark = "".join(f'<rect x="{30 + i * bw:.1f}" y="{base - 48 * n / peak:.1f}" width="{max(bw - 2, 1):.1f}" '
-                    f'height="{max(48 * n / peak, 1):.1f}" fill="{P}" opacity="{0.3 + 0.7 * n / peak:.2f}"/>' for i, n in enumerate(daily))
-    head = (f'<g class="gd">{header(sw, "AGENTIC ASSISTANT  //  PAIR PROGRAMMER", "LINK STABLE", "pulse")}</g>'
-            + f'<g class="ev">{header(sw, "WARNING  //  UNKNOWN PROCESS", "LINK HIJACKED")}</g>')
-    body = (head + f'<g class="hold"><g class="gd">{"".join(g)}</g>' + sorry + f'<g class="ev">{"".join(e)}</g></g>'
-            + f'<line x1="30" y1="{sy}.5" x2="{sw - 30}" y2="{sy}.5" stroke="{LOW}" stroke-dasharray="2 5"/>' + row
-            + t(30, base - 66, "OUR AGENT NUMBERS  ·  MESSAGES PER DAY, LAST 120 DAYS  ·  SYNCED DAILY", MONO, 13, MID, 2)
-            + spark)
-    defs = (f'<radialGradient id="halo"><stop offset="0" stop-color="{P}" stop-opacity=".16"/><stop offset="1" stop-color="{P}" stop-opacity="0"/></radialGradient>'
-            f'<clipPath id="gslice"><rect x="0" y="{cy - 6}" width="{w}" height="22"/></clipPath>')
-    # bands of heavy static and bright tears that only show while the picture is breaking up
-    tears = "".join(f'<g class="tear"><rect x="{inset}" y="{rnd.randint(70, 520)}" width="{sw}" height="{rnd.randint(4, 16)}" '
-                    f'fill="{[HOT, P, "#000", HOT][j]}" opacity="{[.5, .7, .8, .35][j]}"/></g>' for j in range(4))
-    burst = (f'<g class="tear"><rect x="{inset}" y="{inset}" width="{sw + 96}" height="{sh + 96}" fill="url(#noise)" opacity=".9"/>'
-             f'<rect x="{inset}" y="{inset}" width="{sw + 96}" height="{sh + 96}" fill="url(#noise)" transform="translate(-37 -53)" opacity=".9"/></g>')
-    # 24 s loop: assistant until 50 %, the picture rolls, rogue copy until 81 %, rolls back, assistant again (with the apology)
-    css.append("@keyframes gd{0%,50%{opacity:1}51.2%{opacity:0}51.6%{opacity:1}52.1%,81.25%{opacity:0}81.9%{opacity:1}82.5%{opacity:0}83.3%,100%{opacity:1}}"
-               "@keyframes ev{0%,50%{opacity:0}50.6%{opacity:1}51.2%{opacity:0}51.6%,81.25%{opacity:1}81.9%{opacity:0}82.5%,83.2%{opacity:1}83.3%,100%{opacity:0}}"
-               ".gd{animation:gd 24s infinite steps(1)} .ev{opacity:0;animation:ev 24s infinite steps(1)}"
-               # lost vertical hold: the picture jumps up and down a few times, then locks again
-               ".hold{animation:hold 24s infinite steps(1)}"
-               "@keyframes hold{0%,50%{transform:none}50.4%{transform:translateY(-310px)}50.8%{transform:translateY(240px)}51.2%{transform:translateY(-120px)}"
-               "51.7%{transform:translateY(60px)}52.1%,81.25%{transform:none}81.6%{transform:translateY(280px)}82%{transform:translateY(-200px)}"
-               "82.5%{transform:translateY(90px)}83%,100%{transform:none}}"
-               ".sorry{opacity:0;animation:sorry 24s infinite steps(1)} @keyframes sorry{0%,83.3%{opacity:0}83.4%,98.4%{opacity:1}98.5%,100%{opacity:0}}"
-               ".tear{opacity:0;animation:tear 24s infinite steps(1)}"
-               "@keyframes tear{0%,50.1%{opacity:0}50.2%,52%{opacity:1}52.1%,81.2%{opacity:0}81.3%,83.1%{opacity:1}83.2%,100%{opacity:0}}")
-    return crt(w, h, body, "\n".join(css), defs, inset=inset, roll=9.0, extra_over=tears + burst)
+    o.append(t(30, base - 66, "AGENT USAGE  ·  MESSAGES PER DAY, LAST 120 DAYS  ·  SYNCED DAILY", MONO, 13, MID, 2))
+    o += [f'<rect x="{30 + i * bar:.1f}" y="{base - 48 * n / peak:.1f}" width="{max(bar - 2, 1):.1f}" '
+          f'height="{max(48 * n / peak, 1):.1f}" fill="{P}" opacity="{0.3 + 0.7 * n / peak:.2f}"/>' for i, n in enumerate(daily)]
+    body = header(sw, "AGENTIC ASSISTANT  //  HOW I BUILD", "SYNCED DAILY", "pulse") + "".join(o)
+    defs = f'<radialGradient id="halo"><stop offset="0" stop-color="{P}" stop-opacity=".14"/><stop offset="1" stop-color="{P}" stop-opacity="0"/></radialGradient>'
+    return crt(w, h, body, defs=defs, inset=inset, roll=9.0)
 
 
 def footer(w=W, h=140):
