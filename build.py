@@ -1,6 +1,6 @@
 """Build the profile SVGs in assets/. Run by the workflow (live numbers from the GitHub and Hugging Face APIs).
-Look: every image is a screen on an old amber CRT monitor: phosphor glow, scanlines, flickering static,
-a slow rolling refresh bar and rounded tube glass. The top image powers on and boots into the profile.
+Look: every image is a screen on an old colour CRT monitor: glow, colour fringing, scanlines, colour static,
+a slow rolling refresh bar and rounded tube glass. The top image powers on and boots into the profile in about a second.
 Further down, a plain panel shows how Von works with AI coding agents and the real usage numbers.
 Fonts are embedded per image (subset to the letters it uses). Logos come from icons.json (Simple Icons, CC0).
 Set PROFILE_CACHE=<file> to reuse fetched data between local runs."""
@@ -26,10 +26,22 @@ GH_USER = "HarshaVardhan3002"
 HF_USER = "Harsha001"
 W = 1280
 
-# Amber phosphor on warm tube black. A monochrome screen has one colour, so emphasis is brightness or inverse video.
-TUBE = "#0B0805"
-HOT, P, MID, LOW, FAINT = "#FFE7B5", "#FFB13B", "#C98A33", "#86642F", "#3D2D16"
-PLASTIC = ("#3B3934", "#25241F", "#121110")  # monitor case: highlight, body, shadow
+# Colour CRT: white and soft grey text on blue-black glass, with bright colours for accents, like a colour terminal.
+TUBE = "#05070C"
+HOT, P, MID, LOW, FAINT = "#FFFFFF", "#D3DCEE", "#93A9CF", "#52648A", "#172031"
+CY, GRN, YEL, MAG, ORG, BLU = "#3FD7FF", "#45F08A", "#FFD23F", "#FF5FCB", "#FF9940", "#5B8CFF"
+ACCENTS = [CY, GRN, YEL, MAG, ORG, BLU]
+PLASTIC = ("#3A3B3F", "#232428", "#111215")  # monitor case: highlight, body, shadow
+# logo colours (brand colours, brightened a little so they read on the dark glass)
+BRAND = {"rust": "#FF8A4C", "c": "#8FB4FF", "cplusplus": "#FF5F95", "python": "#FFD43B", "typescript": "#3D9BFF",
+         "javascript": "#F7DF1E", "dart": "#2BD8C6", "kotlin": "#B48CFF", "nvidia": "#8EE000", "amd": "#FF5A5F",
+         "vulkan": "#FF5A5F", "onnx": "#C9D3E6", "pytorch": "#FF6A3D", "tauri": "#FFC131", "svelte": "#FF5E2B",
+         "react": "#61DAFB", "flutter": "#47C5FB", "nodedotjs": "#5FCB4A", "linux": "#FCC624", "docker": "#3FA9FF",
+         "git": "#F05033", "githubactions": "#3F8CFF", "huggingface": "#FFD21E"}
+
+
+def brand(name):
+    return BRAND.get(name, CY)
 
 # family name used in the SVG -> font file (OFL fonts, see fonts/)
 FONTS = {"VT": "fonts/VT323-Regular.ttf", "Mono": "fonts/JetBrainsMono-Regular.ttf"}
@@ -65,6 +77,13 @@ PROJECTS = [
     ("ROCMFPX", "ROCmFPX", "GPU KERNELS",
      ["llama.cpp fork with low-bit weight types", "for AMD GPUs (Vulkan and HIP)."], "C++"),
 ]
+
+CARD_ALT = {"Nimbus_revanced": "Nimbus: desktop AI assistant, written in Rust",
+            "zunzun": "zunzun: inference engine for huge models on everyday machines, written in C",
+            "nimbus": "Nimbus HUD: screen agent for Windows and Mac", "Daimon": "Daimon: AI chat app for your phone",
+            "SCIONfit": "SCIONfit: testbed for AI models in agentic workflows", "HCR-EV": "HCR-EV: edge AI for EV powertrains",
+            "https://harshavardhan3002.github.io/namma-office-downloads/": "Namma Office: office suite for desktop",
+            "ROCmFPX": "ROCmFPX: GPU kernels for AMD"}
 
 # language, logo, where it shows up
 LANGUAGES = [("Rust", "rust", "Nimbus, Namma Office"), ("C", "c", "zunzun engine"),
@@ -216,29 +235,40 @@ def doc(w, h, body, css="", defs=""):
 
 
 def noise_png(n=96, seed=1983):
-    """A tile of sparse static (grey specks on transparent), written by hand so the build needs no image library."""
+    """A tile of sparse colour static (specks on transparent), written by hand so the build needs no image library."""
     rnd, raw = random.Random(seed), bytearray()
     for _ in range(n):
         raw.append(0)
         for _ in range(n):
-            raw += bytes((rnd.randint(150, 255), rnd.randint(40, 150))) if rnd.random() < .3 else b"\0\0"
+            if rnd.random() < .3:
+                v = rnd.randint(120, 255)
+                raw += bytes([max(0, min(255, v + rnd.randint(-90, 60))) for _ in range(3)] + [rnd.randint(40, 140)])
+            else:
+                raw += b"\0\0\0\0"
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
-    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 4, 0, 0, 0))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 6, 0, 0, 0))
            + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
     return base64.b64encode(png).decode()
 
 
 NOISE = noise_png()
 
-# phosphor glow: a tight blur for the hot core, a wide faint one for the bloom, the sharp text on top
+# colour tube: the red, green and blue guns land a hair apart (colour fringing), then a tight blur for the core,
+# a wide faint one for the bloom, and the split picture on top
 GLOW = ('<filter id="glow" x="-3%" y="-6%" width="106%" height="112%" color-interpolation-filters="sRGB">'
-        '<feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="core"/>'
+        '<feColorMatrix in="SourceGraphic" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="r0"/>'
+        '<feOffset in="r0" dx="-1.1" result="r"/>'
+        '<feColorMatrix in="SourceGraphic" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="g"/>'
+        '<feColorMatrix in="SourceGraphic" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="b0"/>'
+        '<feOffset in="b0" dx="1.1" result="b"/>'
+        '<feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b" mode="screen" result="rgb"/>'
+        '<feGaussianBlur in="rgb" stdDeviation="1.2" result="core"/>'
         '<feGaussianBlur in="SourceGraphic" stdDeviation="7" result="wide"/>'
-        '<feComponentTransfer in="wide" result="bloom"><feFuncA type="linear" slope=".6"/></feComponentTransfer>'
-        '<feMerge><feMergeNode in="bloom"/><feMergeNode in="core"/><feMergeNode in="SourceGraphic"/></feMerge></filter>')
+        '<feComponentTransfer in="wide" result="bloom"><feFuncA type="linear" slope=".55"/></feComponentTransfer>'
+        '<feMerge><feMergeNode in="bloom"/><feMergeNode in="core"/><feMergeNode in="rgb"/></feMerge></filter>')
 
 
 def crt(w, h, content, css="", defs="", inset=10, r=22, roll=9.0, frame=None, box=None, extra_over="", pon=""):
@@ -247,22 +277,22 @@ def crt(w, h, content, css="", defs="", inset=10, r=22, roll=9.0, frame=None, bo
     sx, sy, sw, sh = box or (inset, inset, w - 2 * inset, h - 2 * inset)
     d = [GLOW,
          f'<pattern id="noise" width="96" height="96" patternUnits="userSpaceOnUse"><image width="96" height="96" href="data:image/png;base64,{NOISE}"/></pattern>',
-         '<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect y="2" width="4" height="2" fill="#000" opacity=".34"/>'
+         '<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect y="2" width="4" height="2" fill="#000" opacity=".3"/>'
          '<rect y="1.5" width="4" height=".5" fill="#000" opacity=".15"/></pattern>',
-         f'<radialGradient id="base" cx=".5" cy=".46" r=".7"><stop offset="0" stop-color="#1C1309"/><stop offset="1" stop-color="{TUBE}"/></radialGradient>',
+         f'<radialGradient id="base" cx=".5" cy=".46" r=".7"><stop offset="0" stop-color="#0F1626"/><stop offset="1" stop-color="{TUBE}"/></radialGradient>',
          '<radialGradient id="vig" cx=".5" cy=".5" r=".72"><stop offset=".6" stop-color="#000" stop-opacity="0"/>'
          '<stop offset=".88" stop-color="#000" stop-opacity=".32"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>',
          '<linearGradient id="glare" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/>'
          '<stop offset=".3" stop-color="#fff" stop-opacity=".015"/><stop offset=".31" stop-color="#fff" stop-opacity="0"/></linearGradient>',
-         '<linearGradient id="rollg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD58A" stop-opacity="0"/>'
-         '<stop offset=".7" stop-color="#FFD58A" stop-opacity=".05"/><stop offset="1" stop-color="#FFD58A" stop-opacity="0"/></linearGradient>',
+         '<linearGradient id="rollg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFD8FF" stop-opacity="0"/>'
+         '<stop offset=".7" stop-color="#BFD8FF" stop-opacity=".05"/><stop offset="1" stop-color="#BFD8FF" stop-opacity="0"/></linearGradient>',
          f'<linearGradient id="case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{PLASTIC[0]}"/>'
          f'<stop offset=".08" stop-color="{PLASTIC[1]}"/><stop offset="1" stop-color="{PLASTIC[2]}"/></linearGradient>',
          f'<clipPath id="tube"><rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="{r}"/></clipPath>',
          defs]
     if frame is None:  # a slim monitor rim
         frame = (f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="{r + inset * .7:.0f}" fill="url(#case)" stroke="#000" stroke-opacity=".6"/>'
-                 f'<rect x="{sx - 2}" y="{sy - 2}" width="{sw + 4}" height="{sh + 4}" rx="{r + 2}" fill="#050403"/>')
+                 f'<rect x="{sx - 2}" y="{sy - 2}" width="{sw + 4}" height="{sh + 4}" rx="{r + 2}" fill="#030406"/>')
     css = [css,
            ".nz{animation:nz .48s steps(1) infinite}"
            "@keyframes nz{0%{transform:translate(0,0)}17%{transform:translate(-41px,-67px)}33%{transform:translate(-83px,-19px)}"
@@ -285,27 +315,27 @@ def crt(w, h, content, css="", defs="", inset=10, r=22, roll=9.0, frame=None, bo
     return doc(w, h, body, "\n".join(css), "\n".join(d))
 
 
-def inv(x, y, text, style, size, ls=2, pad=10, h=None):
-    """Inverse video: dark text on a lit block. Returns (svg, right edge)."""
+def inv(x, y, text, style, size, ls=2, pad=10, h=None, bg=CY):
+    """Inverse video: dark text on a coloured block. Returns (svg, right edge)."""
     h = h or round(size * 1.9)
     tw = width(text, style, size, ls)
-    return (f'<rect x="{x}" y="{y}" width="{tw + 2 * pad:.0f}" height="{h}" fill="{P}"/>'
+    return (f'<rect x="{x}" y="{y}" width="{tw + 2 * pad:.0f}" height="{h}" fill="{bg}"/>'
             + t(x + pad, y + h / 2 + cap(style, size) / 2, text, style, size, TUBE, ls)), x + tw + 2 * pad
 
 
-def cursor(x, y_base, size, extra=""):
+def cursor(x, y_base, size, extra="", fill=GRN):
     """Blinking block cursor sitting on the baseline."""
     ch = cap(VT, size)
-    return f'<rect class="blink" x="{x:.1f}" y="{y_base - ch:.1f}" width="{size * .42:.1f}" height="{ch:.1f}" fill="{P}"{extra}/>'
+    return f'<rect class="blink" x="{x:.1f}" y="{y_base - ch:.1f}" width="{size * .42:.1f}" height="{ch:.1f}" fill="{fill}"{extra}/>'
 
 
-def segbar(x, y, w, frac, cls, h=10):
+def segbar(x, y, w, frac, cls, h=10, fill=CY):
     """A bar made of character-cell blocks, as an old terminal would draw it. The lit part grows in."""
     cells = max(1, int(w // 9))
     lit = round(cells * frac)
     o = "".join(f'<rect x="{x + i * 9}" y="{y}" width="7" height="{h}" fill="{FAINT}"/>' for i in range(cells))
     if lit:
-        o += (f'<g class="bar {cls}">' + "".join(f'<rect x="{x + i * 9}" y="{y}" width="7" height="{h}" fill="{P}"/>'
+        o += (f'<g class="bar {cls}">' + "".join(f'<rect x="{x + i * 9}" y="{y}" width="7" height="{h}" fill="{fill}"/>'
                                                 for i in range(lit)) + "</g>")
     return o
 
@@ -318,8 +348,8 @@ BAR_CSS = (".bar{transform-box:fill-box;transform-origin:left;animation:grow 1.2
 def header(sw, left, right, dot="blink"):
     """Top line of a panel: a lit square and title on the left, a status on the right, a dotted rule under both."""
     rw = width(right, MONO, 14, 2)
-    return (f'<rect x="30" y="27" width="9" height="9" fill="{P}"/>' + t(50, 37, left, MONO, 15, P, 3)
-            + f'<rect class="{dot}" x="{sw - 44 - rw:.0f}" y="28" width="7" height="7" fill="{P}"/>'
+    return (f'<rect x="30" y="27" width="9" height="9" fill="{CY}"/>' + t(50, 37, left, MONO, 15, P, 3)
+            + f'<rect class="{dot}" x="{sw - 44 - rw:.0f}" y="28" width="7" height="7" fill="{GRN}"/>'
             + t(sw - 30, 37, right, MONO, 14, MID, 2, "end")
             + f'<line x1="30" y1="54.5" x2="{sw - 30}" y2="54.5" stroke="{LOW}" stroke-dasharray="2 5"/>')
 
@@ -337,16 +367,16 @@ def hero(d):
             f'<rect x="{sx - 15.5}" y="{sy - 15.5}" width="{sw + 31}" height="{sh + 31}" rx="49.5" fill="none" stroke="#fff" stroke-opacity=".06"/>'
             f'<rect x="{sx - 3}" y="{sy - 3}" width="{sw + 6}" height="{sh + 6}" rx="39" fill="#040302"/>'
             + t(96, 836, "VON  ·  MODEL 3002", MONO, 13, "#8A8478", 5)
-            + t(96, 856, "AMBER PHOSPHOR  ·  1280 × 884", MONO, 11, "#5C5850", 3)
+            + t(96, 856, "COLOUR MONITOR  ·  1280 × 884", MONO, 11, "#5C5850", 3)
             + "".join(f'<rect x="{560 + i * 12}" y="818" width="5" height="34" rx="2.5" fill="#0C0B0A" stroke="#fff" stroke-opacity=".05"/>'
                       for i in range(14))
             + "".join(f'<circle cx="{cx}" cy="833" r="15" fill="url(#knob)" stroke="#000"/><rect x="{cx - 1.5}" y="820" width="3" height="9" rx="1.5" fill="#8A8478"/>'
                       for cx in (1004, 1050))
             + t(1112, 838, "POWER", MONO, 11, "#8A8478", 3, "end")
-            + f'<circle cx="1140" cy="833" r="14" fill="url(#ledhalo)"/><circle cx="1140" cy="833" r="5.5" fill="{P}"/>'
-            + f'<circle cx="1138.5" cy="831.5" r="1.8" fill="#FFF3D6"/>')
+            + f'<circle cx="1140" cy="833" r="14" fill="url(#ledhalo)"/><circle cx="1140" cy="833" r="5.5" fill="{GRN}"/>'
+            + f'<circle cx="1138.5" cy="831.5" r="1.8" fill="#E9FFF0"/>')
     defs = ('<radialGradient id="knob" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#4A4842"/><stop offset="1" stop-color="#151412"/></radialGradient>'
-            f'<radialGradient id="ledhalo"><stop offset="0" stop-color="{P}" stop-opacity=".55"/><stop offset="1" stop-color="{P}" stop-opacity="0"/></radialGradient>')
+            f'<radialGradient id="ledhalo"><stop offset="0" stop-color="{GRN}" stop-opacity=".55"/><stop offset="1" stop-color="{GRN}" stop-opacity="0"/></radialGradient>')
 
     # ---- the profile, as it rests
     o = [t(36, 42, "VON-OS 3.0  ·  TTY1  ·  USER PROFILE", MONO, 14, MID, 3),
@@ -356,73 +386,73 @@ def hero(d):
     base = 92 + cap(VT, size)
     o.append(t(28, base, "VON", VT, size, HOT, 8))
     o.append(cursor(28 + width("VON", VT, size, 8) + 12, base, size))
-    o.append(t(36, base + 62, "AI ENGINEER  ·  SYSTEMS DEVELOPER  ·  APP BUILDER", VT, 36, HOT, 1))
+    o.append(t(36, base + 62, "AI ENGINEER  ·  SYSTEMS DEVELOPER  ·  APP BUILDER", VT, 36, CY, 1))
     y = base + 106
     for line in wrap("I build AI apps for desktop and phone, an engine that runs huge models on everyday "
                      "machines, and GPU kernels for AMD.", VT, 30, 640):
         o.append(t(36, y, line, VT, 30, P))
         y += 32
-    tab, r = inv(36, y + 6, "WHAT I DO", MONO, 14, 3)
+    tab, r = inv(36, y + 6, "WHAT I DO", MONO, 14, 3, bg=YEL)
     o.append(tab + f'<line x1="{r + 12}" y1="{y + 19.5}" x2="680" y2="{y + 19.5}" stroke="{LOW}" stroke-dasharray="2 5"/>')
     todo = ["Building AI apps for desktop and mobile", "Running giant AI models on everyday machines",
             "Writing GPU kernels for AMD hardware", f"Publishing {d['n_models']} open models on Hugging Face"]
     for i, item in enumerate(todo):
         yy = y + 72 + i * 36
-        o.append(t(36, yy, f"{i + 1:02d}", VT, 28, LOW) + t(76, yy, item, VT, 30, P))
+        o.append(t(36, yy, f"{i + 1:02d}", VT, 28, ACCENTS[i]) + t(76, yy, item, VT, 30, P))
 
     # right: system status box
     bx, by, bw = 744, 92, 384
-    rows = [("HF DOWNLOADS, ALL TIME", f"{d['dl']:,}", 92), ("OPEN MODELS", str(d["n_models"]), 44),
-            ("CONTRIBUTIONS, 12 MONTHS", f"{d['contrib']:,}", 44), ("GITHUB STARS", f"{d['stars']:,}", 44),
-            ("RIG", "AMD Strix Halo  ·  128 GB", 30), ("STATUS", "Online, building", 30)]
-    bh = 48 + sum(28 + cap(VT, s) + 22 for _, _, s in rows) + 8
-    o.append(f'<rect x="{bx + .5}" y="{by + .5}" width="{bw}" height="{bh:.0f}" fill="none" stroke="{MID}"/>'
+    rows = [("HF DOWNLOADS, ALL TIME", f"{d['dl']:,}", 92, YEL), ("OPEN MODELS", str(d["n_models"]), 44, GRN),
+            ("CONTRIBUTIONS, 12 MONTHS", f"{d['contrib']:,}", 44, MAG), ("GITHUB STARS", f"{d['stars']:,}", 44, ORG),
+            ("RIG", "AMD Strix Halo  ·  128 GB", 30, P), ("STATUS", "Online, building", 30, P)]
+    bh = 48 + sum(28 + cap(VT, s) + 22 for _, _, s, _ in rows) + 8
+    o.append(f'<rect x="{bx + .5}" y="{by + .5}" width="{bw}" height="{bh:.0f}" fill="none" stroke="{CY}"/>'
              f'<rect x="{bx + 4.5}" y="{by + 4.5}" width="{bw - 8}" height="{bh - 8:.0f}" fill="none" stroke="{LOW}" stroke-opacity=".6"/>')
     o.append(inv(bx + 20, by - 13, "SYSTEM STATUS", MONO, 14, 3, 12, 26)[0])
     yy = by + 42
-    for lab, val, s in rows:
+    for lab, val, s, col in rows:
         o.append(t(bx + 24, yy + 10, lab, MONO, 12, MID, 2))
         vb = yy + 22 + cap(VT, s)
         vx = bx + 24
         if lab == "STATUS":
-            o.append(f'<rect class="pulse" x="{vx}" y="{vb - 15}" width="13" height="13" fill="{P}"/>')
+            o.append(f'<rect class="pulse" x="{vx}" y="{vb - 15}" width="13" height="13" fill="{GRN}"/>')
             vx += 24
-        o.append(t(vx, vb, val, VT, fit(val, VT, bx + bw - 24 - vx, s), HOT if s > 30 else P))
+        o.append(t(vx, vb, val, VT, fit(val, VT, bx + bw - 24 - vx, s), col))
         yy = vb + 22
         if lab != "STATUS":
             o.append(f'<line x1="{bx + 24}" y1="{yy - 9.5}" x2="{bx + bw - 24}" y2="{yy - 9.5}" stroke="{LOW}" stroke-dasharray="2 5"/>')
 
     # bottom status bar in inverse video
-    o.append(f'<rect x="24" y="{sh - 58}" width="{sw - 48}" height="34" fill="{P}"/>'
-             + t(40, sh - 32, "READY.", VT, 28, TUBE, 1)
-             + f'<rect class="blink" x="{40 + width("READY.", VT, 28, 1) + 8:.0f}" y="{sh - 48}" width="12" height="18" fill="{TUBE}"/>'
-             + t(sw - 40, sh - 32, "SCROLL DOWN: PROJECTS, SKILLS, MODELS, ACTIVITY", VT, 28, TUBE, 1, "end"))
+    o.append(f'<rect x="24" y="{sh - 58}" width="{sw - 48}" height="34" fill="{BLU}"/>'
+             + t(40, sh - 32, "READY.", VT, 28, HOT, 1)
+             + f'<rect class="blink" x="{40 + width("READY.", VT, 28, 1) + 8:.0f}" y="{sh - 48}" width="12" height="18" fill="{HOT}"/>'
+             + t(sw - 40, sh - 32, "SCROLL DOWN: PROJECTS, SKILLS, MODELS, ACTIVITY", VT, 28, HOT, 1, "end"))
     prof = f'<g class="prof">{"".join(o)}</g>'
 
     # ---- boot screen, shown only while the monitor starts (hidden at rest)
     boot_lines = ["VON BIOS 3.002    (C) 1987-2026", "MEMORY TEST ........ 131072 MB  OK",
                   "GRAPHICS ........... AMD RADEON 8060S", "NPU ................ AMD XDNA2",
                   "LOADING PROFILE: VON"]
-    times = [1.05, 1.4, 1.75, 2.1, 2.45]
-    b = [f'<g class="bl{i}">' + t(40, 92 + i * 44, line, VT, 36, P if i else HOT, 1) + "</g>" for i, line in enumerate(boot_lines)]
-    b.append(f'<g class="bl4">' + t(40, 92 + 5 * 44 + 6, "[", VT, 36, P) + segbar(62, 92 + 5 * 44 - 18, 560, 1, "bootbar") + t(632, 92 + 5 * 44 + 6, "]", VT, 36, P) + "</g>")
+    times = [.38, .46, .54, .62, .7]
+    b = [f'<g class="bl{i}">' + t(40, 92 + i * 44, line, VT, 36, P if i else CY, 1) + "</g>" for i, line in enumerate(boot_lines)]
+    b.append(f'<g class="bl4">' + t(40, 92 + 5 * 44 + 6, "[", VT, 36, P) + segbar(62, 92 + 5 * 44 - 18, 560, 1, "bootbar", fill=GRN) + t(632, 92 + 5 * 44 + 6, "]", VT, 36, P) + "</g>")
     boot = f'<g class="boot">{"".join(b)}</g>'
 
-    css = [".boot{opacity:0;animation:on .01s both,off .01s 3.35s forwards}",
+    css = [".boot{opacity:0;animation:on .01s both,off .01s .98s forwards}",
            *[f".bl{i}{{opacity:0;animation:on .01s {tm}s forwards}}" for i, tm in enumerate(times)],
-           ".bar.bootbar{transform-box:fill-box;transform-origin:left;animation:grow .8s 2.5s steps(20) both}"
+           ".bar.bootbar{transform-box:fill-box;transform-origin:left;animation:grow .22s .72s steps(10) both}"
            "@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}",
-           ".prof{animation:on .01s 3.4s both}",
+           ".prof{animation:on .01s 1s both}",
            # power on: a bright line opens into the picture, with a short surge of brightness
-           ".pon{transform-box:fill-box;transform-origin:50% 50%;animation:pon .55s .55s both cubic-bezier(.25,.8,.3,1)}"
+           ".pon{transform-box:fill-box;transform-origin:50% 50%;animation:pon .26s .14s both cubic-bezier(.25,.8,.3,1)}"
            "@keyframes pon{0%{opacity:0;transform:scale(1,.004)}1%{opacity:1;transform:scale(1,.004)}100%{opacity:1;transform:none}}",
-           ".pline{transform-box:fill-box;transform-origin:50% 50%;opacity:0;animation:pline .35s .2s both ease-out,off .05s .58s forwards}"
+           ".pline{transform-box:fill-box;transform-origin:50% 50%;opacity:0;animation:pline .12s .02s both ease-out,off .03s .15s forwards}"
            "@keyframes pline{from{opacity:1;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}",
-           ".surge{opacity:0;animation:surge 1s .55s both ease-out} @keyframes surge{from{opacity:.22}to{opacity:0}}",
-           ".surge2{opacity:0;animation:surge 0.7s 3.4s forwards ease-out}"]
+           ".surge{opacity:0;animation:surge .6s .14s both ease-out} @keyframes surge{from{opacity:.22}to{opacity:0}}",
+           ".surge2{opacity:0;animation:surge .4s 1s forwards ease-out}"]
     over = (f'<rect class="pline" x="{sx + 60}" y="{sy + sh / 2 - 2}" width="{sw - 120}" height="4" fill="{HOT}"/>'
-            f'<rect class="surge" x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="#FFE2A0"/>'
-            f'<rect class="surge2" x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="#FFE2A0"/>')
+            f'<rect class="surge" x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="#E6EEFF"/>'
+            f'<rect class="surge2" x="{sx}" y="{sy}" width="{sw}" height="{sh}" fill="#E6EEFF"/>')
     return crt(w, h, boot + prof, "\n".join(css), defs, frame=case, box=(sx, sy, sw, sh), r=36, roll=8.0,
                extra_over=over, pon=" pon")
 
@@ -435,8 +465,8 @@ def section(num, title, sub, w=W, h=104):
     sw, sh = w - 2 * inset, h - 2 * inset
     size = 56
     base = sh / 2 + cap(VT, size) / 2 + 1
-    tab, r = inv(22, sh / 2 - 21, num, VT, 40, 1, 12, 42)
-    o = (tab + t(r + 10, base, "C:\\VON>", VT, size, LOW)
+    tab, r = inv(22, sh / 2 - 21, num, VT, 40, 1, 12, 42, bg=ACCENTS[(int(num) - 1) % len(ACCENTS)])
+    o = (tab + t(r + 10, base, "C:\\VON>", VT, size, MID)
          + t(r + 18 + width("C:\\VON>", VT, size), base, title, VT, size, HOT, 2))
     o += cursor(r + 30 + width("C:\\VON>", VT, size) + width(title, VT, size, 2), base, size)
     o += t(sw - 26, sh / 2 - 4, sub, MONO, 14, MID, 3, "end") + t(sw - 26, sh / 2 + 18, f"SCREEN {num} / {len(SECTIONS):02d}", MONO, 12, LOW, 3, "end")
@@ -447,20 +477,21 @@ def card(i, name, tag, desc, lang, stars, url, w=620, h=252):
     inset = 9
     sw, sh = w - 2 * inset, h - 2 * inset
     cta = "DOWNLOAD >" if url.startswith("http") else "SOURCE >"
-    tab, _ = inv(20, 18, tag, MONO, 13, 2, 10, 26)
+    accent = ACCENTS[(i - 1) % len(ACCENTS)]
+    tab, _ = inv(20, 18, tag, MONO, 13, 2, 10, 26, bg=accent)
     star = ""
     if stars:
         sx = sw - 24 - width(cta, VT, 28, 1) - 70
-        star = (f'<path d="M{sx} {sh - 37}l3.2 6.6 7.2 1-5.2 5 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5 7.2-1z" fill="{P}"/>'
+        star = (f'<path d="M{sx} {sh - 37}l3.2 6.6 7.2 1-5.2 5 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5 7.2-1z" fill="{YEL}"/>'
                 + t(sx + 14, sh - 21, str(stars), VT, 28, HOT))
     o = (tab + t(sw - 22, 36, f"{i:02d} / {len(PROJECTS):02d}", MONO, 13, LOW, 2, "end")
          + t(18, 104, name, VT, fit(name, VT, sw - 40, 64, 2), HOT, 2)
          + "".join(t(20, 140 + k * 28, line, VT, 28, P) for k, line in enumerate(desc))
          + f'<line x1="20" y1="{sh - 56.5}" x2="{sw - 20}" y2="{sh - 56.5}" stroke="{LOW}" stroke-dasharray="2 5"/>'
-         + icon(LANG_ICON[lang], 20, sh - 41, 22, P)
+         + icon(LANG_ICON[lang], 20, sh - 41, 22, brand(LANG_ICON[lang]))
          + t(54, sh - 23, lang.upper(), MONO, 14, MID, 2)
          + star
-         + t(sw - 22, sh - 21, cta, VT, 28, HOT, 1, "end"))
+         + t(sw - 22, sh - 21, cta, VT, 28, accent, 1, "end"))
     return crt(w, h, o, inset=inset, r=18, roll=None)
 
 
@@ -472,13 +503,13 @@ def skills(w=W):
     for k, (lang, ic, where) in enumerate(LANGUAGES):
         x, y = x0 + (k % 4) * (tw + gap), y0 + (k // 4) * (th + gap)
         out.append(f'<rect x="{x + .5:.1f}" y="{y + .5}" width="{tw - 1:.1f}" height="{th - 1}" fill="none" stroke="{LOW}"/>'
-                   + f'<rect x="{x}" y="{y + 18}" width="4" height="{th - 36}" fill="{P}"/>'
-                   + icon(ic, x + 24, y + 32, 56, P)
+                   + f'<rect x="{x}" y="{y + 18}" width="4" height="{th - 36}" fill="{brand(ic)}"/>'
+                   + icon(ic, x + 24, y + 32, 56, brand(ic))
                    + t(x + 98, y + 64, lang, VT, fit(lang, VT, tw - 110, 46, 1), HOT, 1)
                    + t(x + 99, y + 94, where, VT, fit(where, VT, tw - 112, 25), MID))
     y = y0 + 2 * (th + gap) + 34
-    for label, items in STACK:
-        out.append(t(30, y + 6, label, MONO, 15, P, 3))
+    for row, (label, items) in enumerate(STACK):
+        out.append(t(30, y + 6, label, MONO, 15, ACCENTS[row], 3))
         x = 190
         for name, ic in items:
             iw = logo(ic, 0, 0, 20, 52, P)[1]
@@ -486,7 +517,7 @@ def skills(w=W):
             if x + cw > sw - 30:
                 x, y = 190, y + 54
             out.append(f'<rect x="{x + .5:.1f}" y="{y - 20.5}" width="{cw - 1:.1f}" height="40" fill="none" stroke="{LOW}"/>'
-                       + logo(ic, x + 14, y - 1, 20, 52, P)[0] + t(x + 24 + iw, y + 7, name, VT, 26, P))
+                       + logo(ic, x + 14, y - 1, 20, 52, brand(ic))[0] + t(x + 24 + iw, y + 7, name, VT, 26, P))
             x += cw + 10
         y += 66
     n = len(LANGUAGES) + sum(len(i) for _, i in STACK)
@@ -498,41 +529,44 @@ def skills(w=W):
 # ---------------------------------------------------------------- live panels
 
 
-def hf_panel(dl, n_models, top, stamp, w=W, h=500):
+def hf_panel(ranked, stamp, w=W, n_top=8):
+    """Top models by all-time downloads and how the downloads split between them. The total lives in the hero only."""
     inset = 10
-    sw, sh = w - 2 * inset, h - 2 * inset
-    o = [header(sw, "OPEN MODELS  //  LIVE DOWNLOAD COUNTER", f"HUGGINGFACE.CO/{HF_USER.upper()}")]
-    o.append(t(32, 98, "DOWNLOADS, ALL TIME", MONO, 15, MID, 4))
-    ds = fit(f"{dl:,}", VT, 490, 230, 2)
-    nb = 112 + cap(VT, ds)
-    o.append(t(26, nb, f"{dl:,}", VT, ds, HOT, 2))
-    o.append(cursor(30 + width(f"{dl:,}", VT, ds, 2), nb, 60))
-    mb = nb + 40 + cap(VT, 84)
-    mw = width(str(n_models), VT, 84, 1)
-    o.append(t(30, mb, str(n_models), VT, 84, HOT, 1) + t(46 + mw, mb - 30, "MODELS", MONO, 15, MID, 3)
-             + t(46 + mw, mb - 8, "PUBLISHED", MONO, 15, MID, 3))
-    tx = 32
-    for tg in ["LLM", "IMAGE", "VIDEO", "SPEECH ON NPU"]:
+    total = sum(n for _, n in ranked) or 1
+    top, rest = ranked[:n_top], ranked[n_top:]
+    rows = [(name, n, ACCENTS[k % len(ACCENTS)]) for k, (name, n) in enumerate(top)]
+    if rest:
+        rows.append((f"All other {len(rest)} models", sum(n for _, n in rest), MID))
+    sw = w - 2 * inset
+    sh = 236 + len(rows) * 42 + 40
+    o = [header(sw, "OPEN MODELS  //  TOP MODELS BY DOWNLOADS", f"HUGGINGFACE.CO/{HF_USER.upper()}")]
+    o.append(icon("huggingface", 30, 80, 44, brand("huggingface")) + t(88, 116, "Open models, tuned for AMD", VT, 46, HOT, 1))
+    tx = sw - 30
+    for k, tg in reversed(list(enumerate(["LLM", "IMAGE", "VIDEO", "SPEECH ON NPU"]))):
         tw = width(tg, MONO, 13, 2) + 22
-        o.append(f'<rect x="{tx + .5:.1f}" y="{sh - 70.5}" width="{tw:.0f}" height="28" fill="none" stroke="{LOW}"/>'
-                 + t(tx + 11, sh - 51, tg, MONO, 13, P, 2))
-        tx += tw + 10
-    o.append(f'<line x1="566.5" y1="84" x2="566.5" y2="{sh - 34}" stroke="{LOW}" stroke-dasharray="2 5"/>')
-    o.append(icon("huggingface", 598, 80, 44, P) + t(656, 116, "Open models, tuned for AMD", VT, 46, HOT, 1))
-    for i, line in enumerate(wrap("Models I quantized to run fast on AMD GPUs and Strix Halo. Every file is scored "
-                                  "against the original. Plus speech models ported to the AMD NPU.", VT, 28, 620)):
-        o.append(t(598, 160 + i * 30, line, VT, 28, P))
-    o.append(t(598, 278, "MOST DOWNLOADED", MONO, 15, MID, 3)
-             + f'<line x1="598" y1="290.5" x2="{sw - 30}" y2="290.5" stroke="{LOW}" stroke-dasharray="2 5"/>')
-    peak = max((n for _, n in top), default=1) or 1
-    for k, (name, n) in enumerate(top):
-        y = 328 + k * 36
-        o.append(t(598, y, f"{k + 1:02d}", VT, 26, LOW)
-                 + t(634, y, clip(name, VT, 352, 26), VT, 26, P)
-                 + segbar(1000, y - 13, 144, n / peak, f"b{k}")
-                 + t(sw - 30, y, f"{n:,}", VT, 30, HOT, anchor="end"))
+        tx -= tw
+        o.append(f'<rect x="{tx + .5:.1f}" y="{88.5}" width="{tw:.0f}" height="28" fill="none" stroke="{ACCENTS[k]}" stroke-opacity=".6"/>'
+                 + t(tx + 11, 108, tg, MONO, 13, ACCENTS[k], 2))
+        tx -= 10
+    o.append(t(30, 160, "Models I quantized to run fast on AMD GPUs and Strix Halo, every file scored against the original, "
+                        "plus speech models ported to the AMD NPU.", VT, fit("Models I quantized to run fast on AMD GPUs and "
+                        "Strix Halo, every file scored against the original, plus speech models ported to the AMD NPU.", VT, sw - 60, 28), P))
+    o.append(t(30, 204, "MODEL", MONO, 13, MID, 3) + t(640, 204, "SHARE OF ALL DOWNLOADS", MONO, 13, MID, 3)
+             + t(sw - 30, 204, "DOWNLOADS", MONO, 13, MID, 3, "end")
+             + f'<line x1="30" y1="216.5" x2="{sw - 30}" y2="216.5" stroke="{LOW}" stroke-dasharray="2 5"/>')
+    peak = max(n for _, n, _ in rows) or 1
+    css = [BAR_CSS]
+    for k, (name, n, col) in enumerate(rows):
+        y = 256 + k * 42
+        other = k == len(top)
+        o.append((t(30, y, f"{k + 1:02d}", VT, 28, col) if not other else "")
+                 + t(76 if not other else 30, y, clip(name, VT, 540, 28), VT, 28, P if not other else MID)
+                 + segbar(640, y - 14, 340, n / peak, f"h{k}", 12, col)
+                 + t(1076, y, f"{n / total * 100:.0f}%", VT, 30, col, anchor="end")
+                 + t(sw - 30, y, f"{n:,}", VT, 30, HOT if not other else MID, anchor="end"))
+        css.append(f".h{k}{{animation-delay:{.1 * k:.1f}s}}")
     o.append(t(sw - 30, sh - 22, f"SYNCED {stamp}", MONO, 12, LOW, 2, "end"))
-    return crt(w, h, "".join(o), BAR_CSS, inset=inset, roll=10.0)
+    return crt(w, sh + 2 * inset, "".join(o), "".join(css), inset=inset, roll=10.0)
 
 
 def gh_panel(n_repos, contrib, top, last, w=W, h=330):
@@ -543,14 +577,15 @@ def gh_panel(n_repos, contrib, top, last, w=W, h=330):
     for k, (lang, n) in enumerate(top):
         y = 124 + k * 36
         share = n / total
-        rows += (icon(LANG_ICON.get(lang), 598, y - 19, 22, P)
+        col = brand(LANG_ICON.get(lang))
+        rows += (icon(LANG_ICON.get(lang), 598, y - 19, 22, col)
                  + t(634, y, lang, VT, 28, P)
-                 + segbar(790, y - 13, 342, share, f"b{k}")
+                 + segbar(790, y - 13, 342, share, f"b{k}", fill=col)
                  + t(sw - 30, y, f"{share * 100:.0f}%", VT, 30, HOT, anchor="end"))
     b = 164
     body = (header(sw, "ACTIVITY LOG  //  PUBLIC REPOS", "UPDATED DAILY")
-            + t(30, b, str(n_repos), VT, 96, HOT) + t(32, b + 30, "PUBLIC REPOS", MONO, 13, MID, 2)
-            + t(210, b, f"{contrib:,}", VT, 96, HOT) + t(212, b + 30, "CONTRIBUTIONS, LAST 12 MONTHS", MONO, 13, MID, 2)
+            + t(30, b, str(n_repos), VT, 96, CY) + t(32, b + 30, "PUBLIC REPOS", MONO, 13, MID, 2)
+            + t(210, b, f"{contrib:,}", VT, 96, GRN) + t(212, b + 30, "CONTRIBUTIONS, LAST 12 MONTHS", MONO, 13, MID, 2)
             + f'<line x1="30" y1="226.5" x2="536" y2="226.5" stroke="{LOW}" stroke-dasharray="2 5"/>'
             + t(32, 262, "LAST PUSH", MONO, 13, MID, 2) + t(160, 264, last, VT, fit(last, VT, 380, 28), P)
             + f'<line x1="566.5" y1="84" x2="566.5" y2="{sh - 30}" stroke="{LOW}" stroke-dasharray="2 5"/>'
@@ -569,14 +604,14 @@ def assistant(s, w=W, h=672):
     bw, bh = 220, 168
     x0, y0 = cx - bw / 2, cy - bh / 2
     o = [f'<circle cx="{cx}" cy="{cy}" r="150" fill="url(#halo)"/>',
-         f'<rect x="{x0}" y="{y0}" width="{bw}" height="{bh}" fill="none" stroke="{P}" stroke-width="3"/>',
-         f'<line x1="{x0}" y1="{y0 + 26}" x2="{x0 + bw}" y2="{y0 + 26}" stroke="{P}" stroke-width="2"/>',
-         "".join(f'<rect x="{x0 + 12 + i * 14}" y="{y0 + 9}" width="8" height="8" fill="{P}"/>' for i in range(3)),
+         f'<rect x="{x0}" y="{y0}" width="{bw}" height="{bh}" fill="none" stroke="{CY}" stroke-width="3"/>',
+         f'<line x1="{x0}" y1="{y0 + 26}" x2="{x0 + bw}" y2="{y0 + 26}" stroke="{CY}" stroke-width="2"/>',
+         "".join(f'<rect x="{x0 + 12 + i * 14}" y="{y0 + 9}" width="8" height="8" fill="{c}"/>' for i, c in enumerate((MAG, YEL, GRN))),
          t(x0 + 34, y0 + 128, ">", VT, 110, HOT),
-         f'<rect class="blink" x="{x0 + 98}" y="{y0 + 112}" width="62" height="14" fill="{HOT}"/>',
+         f'<rect class="blink" x="{x0 + 98}" y="{y0 + 112}" width="62" height="14" fill="{GRN}"/>',
          t(cx, 340, "AGENTIC ASSISTANT", VT, 40, HOT, 4, "middle"),
          t(cx, 368, "PAIR PROGRAMMER", MONO, 13, MID, 2, "middle"),
-         t(tx, 100, "HOW I WORK WITH AI AGENTS", MONO, 14, P, 3)]
+         t(tx, 100, "HOW I WORK WITH AI AGENTS", MONO, 14, CY, 3)]
     y = 148
     for line in wrap("I build with AI coding agents as pair programmers. I plan the architecture and split the work, "
                      "the agents write and test the code, and I review every change before it ships.", VT, 32, tw):
@@ -587,7 +622,7 @@ def assistant(s, w=W, h=672):
         num = f"{k + 1:02d}"
         cw = round(width(num, VT, 28) + width(step, VT, 28, 2) + 40)
         o.append(f'<rect x="{x + .5}" y="{y + .5}" width="{cw}" height="40" fill="none" stroke="{LOW}"/>'
-                 + t(x + 14, y + 29, num, VT, 28, LOW) + t(x + 26 + width(num, VT, 28), y + 29, step, VT, 28, HOT, 2))
+                 + t(x + 14, y + 29, num, VT, 28, ACCENTS[k]) + t(x + 26 + width(num, VT, 28), y + 29, step, VT, 28, HOT, 2))
         if k < 3:
             o.append(t(x + cw + 14, y + 29, ">", VT, 28, MID))
         x += cw + 40
@@ -604,9 +639,9 @@ def assistant(s, w=W, h=672):
     base = sh - 28
     o.append(t(30, base - 66, "AGENT USAGE  ·  MESSAGES PER DAY, LAST 120 DAYS  ·  SYNCED DAILY", MONO, 13, MID, 2))
     o += [f'<rect x="{30 + i * bar:.1f}" y="{base - 48 * n / peak:.1f}" width="{max(bar - 2, 1):.1f}" '
-          f'height="{max(48 * n / peak, 1):.1f}" fill="{P}" opacity="{0.3 + 0.7 * n / peak:.2f}"/>' for i, n in enumerate(daily)]
+          f'height="{max(48 * n / peak, 1):.1f}" fill="{GRN}" opacity="{0.3 + 0.7 * n / peak:.2f}"/>' for i, n in enumerate(daily)]
     body = header(sw, "AGENTIC ASSISTANT  //  HOW I BUILD", "SYNCED DAILY", "pulse") + "".join(o)
-    defs = f'<radialGradient id="halo"><stop offset="0" stop-color="{P}" stop-opacity=".14"/><stop offset="1" stop-color="{P}" stop-opacity="0"/></radialGradient>'
+    defs = f'<radialGradient id="halo"><stop offset="0" stop-color="{CY}" stop-opacity=".12"/><stop offset="1" stop-color="{CY}" stop-opacity="0"/></radialGradient>'
     return crt(w, h, body, defs=defs, inset=inset, roll=9.0)
 
 
@@ -623,6 +658,18 @@ def footer(w=W, h=140):
 
 
 # ---------------------------------------------------------------- data and main
+
+
+def readme_cards(ranked):
+    """Rewrite the project links in README.md (between the cards markers) so they match the card order."""
+    links = "\n".join(f'<a href="{repo if repo.startswith("http") else f"https://github.com/{GH_USER}/{repo}"}">'
+                      f'<img src="assets/card-{i:02d}.svg" width="49%" alt="{escape(CARD_ALT[repo])}"></a>'
+                      for i, (_, repo, _, _, _) in enumerate(ranked, 1))
+    text = open("README.md", encoding="utf-8").read()
+    new = re.sub(r"(<!-- cards -->\n).*?(\n<!-- /cards -->)", lambda m: m.group(1) + links + m.group(2), text, flags=re.S)
+    if new != text:
+        with open("README.md", "w", encoding="utf-8", newline="\n") as f:
+            f.write(new)
 
 
 def fetch():
@@ -668,11 +715,14 @@ def main():
     save("assets/hero.svg", hero(d))
     for num, title, sub in SECTIONS:
         save(f"assets/section-{num}.svg", section(num, title, sub))
-    for i, (name, repo, tag, desc, lang) in enumerate(PROJECTS, 1):
+    # cards in star order, most stars first (ties keep the PROJECTS order); the README links follow the same order
+    ranked = sorted(PROJECTS, key=lambda p: -stars.get(p[1], 0))
+    for i, (name, repo, tag, desc, lang) in enumerate(ranked, 1):
         save(f"assets/card-{i:02d}.svg", card(i, name, tag, desc, lang, stars.get(repo, 0), repo))
+    readme_cards(ranked)
     save("assets/skills.svg", skills())
-    best = sorted(models, key=lambda m: -m["downloadsAllTime"])[:4]
-    save("assets/hugging-face.svg", hf_panel(hf_dl, len(models), [(m["id"].split("/")[1], m["downloadsAllTime"]) for m in best], stamp))
+    ranked_models = sorted(((m["id"].split("/")[1], m["downloadsAllTime"]) for m in models), key=lambda m: -m[1])
+    save("assets/hugging-face.svg", hf_panel(ranked_models, stamp))
     top = sorted(data["langs"].items(), key=lambda kv: -kv[1])[:5]
     save("assets/stats-github.svg", gh_panel(len(own), data["contrib"], top, f"{last_date}  ·  {last['name']}"))
     if os.path.exists("choom.json"):

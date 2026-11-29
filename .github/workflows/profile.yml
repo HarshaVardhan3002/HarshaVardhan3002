@@ -23,7 +23,7 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets
+          git add assets README.md
           git diff --cached --quiet || (git commit -m "Refresh profile stats" && git push)
   snake:
     runs-on: ubuntu-latest
@@ -31,7 +31,7 @@ jobs:
       - uses: Platane/snk/svg-only@v3
         with:
           github_user_name: ${{ github.repository_owner }}
-          outputs: dist/snake.svg?color_snake=#FFE7B5&color_dots=#1a140c,#3d2d16,#86642f,#c98a33,#ffb13b
+          outputs: dist/snake.svg?color_snake=#3FD7FF&color_dots=#111a2b,#0e4429,#006d32,#26a641,#45f08a
       - uses: crazy-max/ghaction-github-pages@v4
         with:
           target_branch: output
